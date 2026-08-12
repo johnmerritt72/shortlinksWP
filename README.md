@@ -60,6 +60,7 @@ beyond a stock install, no build step.
 | `includes/qr.php` | Self-contained QR encoder (copied unmodified) |
 | `includes/admin.php` | Link list and add/edit form |
 | `includes/stats.php` | Per-link statistics and CSV export |
+| `includes/updater.php` | Update checks against GitHub releases |
 | `uninstall.php` | Drops the tables when the plugin is deleted |
 
 ## Click tracking
@@ -124,6 +125,36 @@ add_filter('slwp_option', function ($value, $key) {
 
 Do not change `qr_source_param` or `qr_source_value` after codes have been
 printed — existing codes would stop being counted as scans.
+
+## Updates
+
+The plugin is not in the wordpress.org directory, so it checks
+[its own GitHub releases](https://github.com/johnmerritt72/shortlinksWP/releases)
+instead. Sites running it get the normal "new version available" notice on the
+Plugins screen, a working **View details** modal, one-click update and
+auto-updates — the same experience as a directory plugin.
+
+Lookups are cached for 12 hours (2 hours after a failure), because GitHub
+allows only 60 unauthenticated API calls per hour per IP.
+
+### Cutting a release
+
+1. Bump **both** the `Version:` header and `SLWP_VERSION` in
+   `shortlinks-wp.php`. They must match — the header is what an installed copy
+   reports, and `SLWP_VERSION` is what the update check compares against.
+2. Tag and publish a GitHub release. `v0.2.0` and `0.2.0` both work; the
+   leading `v` is stripped.
+3. Attach a zip whose top-level folder is `shortlinks-wp/`.
+
+Step 3 is preferred rather than required. GitHub's auto-generated source zip
+unpacks to a folder named after the repo and commit — `shortlinksWP-a1b2c3d` —
+and WordPress installs a plugin into whatever the extracted folder is called,
+which would deactivate the running copy by landing the update beside it under
+a new name. `slwp_update_fix_source()` renames it on the way in so the
+fallback works, but attaching a correctly built asset avoids relying on that
+repair.
+
+The release body becomes the changelog in the View details modal.
 
 ## Not built yet
 
