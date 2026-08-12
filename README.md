@@ -59,6 +59,7 @@ beyond a stock install, no build step.
 | `includes/qr-page.php` | The printable `?qr` page and SVG download |
 | `includes/qr.php` | Self-contained QR encoder (copied unmodified) |
 | `includes/admin.php` | Link list and add/edit form |
+| `includes/stats.php` | Per-link statistics and CSV export |
 | `uninstall.php` | Drops the tables when the plugin is deleted |
 
 ## Click tracking
@@ -77,8 +78,15 @@ Each visit is written to `{prefix}slwp_clicks`:
 
 `browser` is derived once at write time by `slwp_browser_from_ua()`, so the
 stats are readable without picking a browser name out of a User-Agent string
-by hand, and you can `GROUP BY browser` in SQL. The raw header is stored
+by hand. The **Top browsers** panel on the stats screen is a plain `GROUP BY`
+on that column with no parsing at read time. The raw header is stored
 alongside it, so the value can be re-derived later.
+
+Click on any link's slug or click count to open its stats: totals, a 30-day
+web-versus-QR chart, top browsers and referrers, the 50 most recent clicks,
+and a CSV export of the full history. Bot hits are recorded but kept out of
+the totals unless `count_bots` is switched on; the CSV always includes them,
+with an `is_bot` column to filter on elsewhere.
 
 ## Page caching
 
@@ -119,11 +127,9 @@ printed — existing codes would stop being counted as scans.
 
 ## Not built yet
 
-- Per-link statistics screen (the 30-day chart, referrer breakdown and recent
-  clicks table from the standalone version). The data is already being
-  recorded, so this is purely additive.
-- CSV export of the click log.
-- A settings screen for the values above.
+- A settings screen for the values above. Use the `slwp_option` filter
+  meanwhile.
+- Bulk actions and pagination on the link list.
 
 ## About the QR encoder
 

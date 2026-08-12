@@ -6,13 +6,14 @@
  * standalone version's login, session handling, bcrypt hashing, lockout and
  * token code has no equivalent in this file on purpose.
  *
- * Per-link statistics are not built yet; the data is being recorded, so that
- * screen is additive.
+ * The per-link statistics screen lives in stats.php.
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
+
+require_once SLWP_DIR . 'includes/stats.php';
 
 const SLWP_CAP = 'manage_options';
 
@@ -50,8 +51,22 @@ function slwp_handle_actions()
         slwp_save_link();
     }
 
+    $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+
+    if (isset($_POST['slwp_clear']) && $id) {
+        check_admin_referer('slwp_clear_' . $id);
+        slwp_clear_clicks($id);
+        slwp_redirect_back('cleared', ['view' => 'stats', 'id' => $id]);
+    }
+
     $action = isset($_GET['slwp_action']) ? sanitize_key($_GET['slwp_action']) : '';
-    $id     = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+
+    // Runs here rather than in the render callback because it streams a file
+    // and has to get in before WordPress has sent any admin markup.
+    if ($action === 'export' && $id) {
+        check_admin_referer('slwp_export_' . $id);
+        slwp_export_csv($id);
+    }
 
     if ($action === 'delete' && $id) {
         check_admin_referer('slwp_delete_' . $id);
@@ -210,6 +225,11 @@ function slwp_admin_page()
         return;
     }
 
+    if ($view === 'stats') {
+        slwp_render_stats();
+        return;
+    }
+
     slwp_render_list();
 }
 
@@ -220,6 +240,7 @@ function slwp_render_notices()
         'updated' => 'Short link updated.',
         'deleted' => 'Short link deleted.',
         'toggled' => 'Short link status changed.',
+        'cleared' => 'Click history erased.',
     ];
 
     $msg = isset($_GET['slwp_msg']) ? sanitize_key($_GET['slwp_msg']) : '';
@@ -272,17 +293,19 @@ function slwp_render_list()
         <?php foreach ($links as $link) :
             $short  = slwp_short_url($link->slug);
             $edit   = add_query_arg(['page' => 'slwp', 'view' => 'edit', 'id' => $link->id], admin_url('admin.php'));
+            $stats  = add_query_arg(['page' => 'slwp', 'view' => 'stats', 'id' => $link->id], admin_url('admin.php'));
             $toggle = wp_nonce_url(add_query_arg(['page' => 'slwp', 'slwp_action' => 'toggle', 'id' => $link->id], admin_url('admin.php')), 'slwp_toggle_' . $link->id);
             $delete = wp_nonce_url(add_query_arg(['page' => 'slwp', 'slwp_action' => 'delete', 'id' => $link->id], admin_url('admin.php')), 'slwp_delete_' . $link->id);
             $expired = !empty($link->expires_at) && $link->expires_at <= current_time('mysql');
         ?>
           <tr>
             <td>
-              <strong><a href="<?php echo esc_url($edit); ?>">/<?php echo esc_html($link->slug); ?></a></strong>
+              <strong><a href="<?php echo esc_url($stats); ?>">/<?php echo esc_html($link->slug); ?></a></strong>
               <?php if ($link->title) : ?>
                 <br><span class="description"><?php echo esc_html($link->title); ?></span>
               <?php endif; ?>
               <div class="row-actions">
+                <span><a href="<?php echo esc_url($stats); ?>">Stats</a> | </span>
                 <span><a href="<?php echo esc_url($edit); ?>">Edit</a> | </span>
                 <span><a href="<?php echo esc_url($short . '?qr'); ?>" target="_blank" rel="noopener">QR code</a> | </span>
                 <span><a href="<?php echo esc_url($short); ?>" target="_blank" rel="noopener">Visit</a> | </span>
@@ -293,9 +316,9 @@ function slwp_render_list()
             </td>
             <td class="column-primary"><a href="<?php echo esc_url($link->destination); ?>" target="_blank" rel="noopener nofollow"><?php echo esc_html(wp_html_excerpt($link->destination, 70, '…')); ?></a></td>
             <td>
-              <?php echo (int)$link->click_count; ?>
+              <a href="<?php echo esc_url($stats); ?>"><?php echo number_format_i18n((int)$link->click_count); ?></a>
               <?php if ($link->qr_count) : ?>
-                <span class="description">(<?php echo (int)$link->qr_count; ?> QR)</span>
+                <span class="description">(<?php echo number_format_i18n((int)$link->qr_count); ?> QR)</span>
               <?php endif; ?>
             </td>
             <td><?php echo $link->last_clicked_at ? esc_html(mysql2date('M j, Y g:ia', $link->last_clicked_at)) : '&mdash;'; ?></td>
