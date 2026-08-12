@@ -1,0 +1,3 @@
+# These files are deployed to a Linux host, so keep LF endings in the repo
+# and in the working copy regardless of the local core.autocrlf setting.
+* text=auto eol=lf
