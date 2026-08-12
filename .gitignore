@@ -1,0 +1,18 @@
+# Build output
+/build/
+/dist/
+*.zip
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependencies (none today, but nobody should ever commit these)
+/vendor/
+/node_modules/
